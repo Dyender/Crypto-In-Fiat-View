@@ -19,10 +19,28 @@ public class WalletService {
         return assetRepository.findAll();
     }
 
+    public void createCurrency(String currencyName){
+        if(assetRepository.findByCurrencyName(currencyName).isPresent()){
+            throw  new RuntimeException(currencyName+" currency is already exists");
+        }
+
+        Asset asset = new Asset();
+        asset.setCurrencyName(currencyName);
+        asset.setAmount(BigDecimal.ZERO);
+        assetRepository.save(asset);
+    }
+
+    @Transactional
+    public void deleteCurrency(String currencyName){
+        Asset asset = assetRepository.findByCurrencyName(currencyName)
+                .orElseThrow(() -> new RuntimeException(currencyName + " is not exists"));
+        assetRepository.delete(asset);
+    }
+
     @Transactional
     public void deposit(String currencyName, BigDecimal amount){
         Asset asset = assetRepository.findByCurrencyName(currencyName)
-                .orElse(new Asset(null, currencyName, BigDecimal.ZERO));
+                .orElseThrow(() -> new RuntimeException(currencyName + " is not exists"));
 
         BigDecimal balance = asset.getAmount().add(amount);
         asset.setAmount(balance);

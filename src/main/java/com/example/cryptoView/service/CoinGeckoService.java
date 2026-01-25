@@ -1,8 +1,11 @@
 package com.example.cryptoView.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.jackson.autoconfigure.JacksonProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
+import tools.jackson.databind.JsonNode;
+
 import java.util.*;
 
 @Service
@@ -13,31 +16,8 @@ public class CoinGeckoService {
     public double getPriceUsd(String curTicker){
         String coinId = convertTickerToId(curTicker);
         String url = "https://api.coingecko.com/api/v3/simple/price?ids="+ coinId +"&vs_currencies=usd";
-        try {
-            Map<String, Object> response = restTemplate.getForObject(url, Map.class);
-
-
-            if (response == null || response.get(coinId) == null) {
-                return 0.0;
-            }
-
-            Map<String, Object> priceMap = (Map<String, Object>) response.get(coinId);
-
-
-            Object priceObj = priceMap.get("usd");
-            if (priceObj == null) {
-                return 0.0;
-            }
-
-            if (priceObj instanceof Integer) {
-                return ((Integer) priceObj).doubleValue();
-            }
-            return (Double) priceObj;
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            return 0.0;
-    }
+        JsonNode root = restTemplate.getForObject(url, JsonNode.class);
+        return root.path(coinId).path("usd").asDouble(0);
     }
 
     private String convertTickerToId(String ticker){
