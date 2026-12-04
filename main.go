@@ -40,6 +40,8 @@ func main() {
 
 	router.GET("/api/wallet", walletHandler.GetWallet)
 	router.POST("/api/wallet", walletHandler.CreateAsset)
+	router.PUT("/api/wallet", walletHandler.UpdateAsset)
+	router.DELETE("/api/wallet", walletHandler.DeleteAsset)
 
 	if err := router.Run("localhost:8080"); err != nil {
 		log.Fatal(err)
@@ -76,4 +78,38 @@ func (h *WalletHandler) CreateAsset(c *gin.Context) {
 	}
 	c.JSON(http.StatusCreated, newAsset)
 
+}
+
+func (h *WalletHandler) UpdateAsset(c *gin.Context) {
+	var updateAsset CUAsset
+	if err := c.ShouldBindJSON(&updateAsset); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "bad body format"})
+		return
+	}
+	if err := h.store.UpdateAsset(&updateAsset); err != nil {
+		if err.Error() == "ticker does not exist" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, updateAsset)
+}
+
+func (h *WalletHandler) DeleteAsset(c *gin.Context) {
+	var deleteAsset CUAsset
+	if err := c.ShouldBindJSON(&deleteAsset); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "bad body format"})
+		return
+	}
+	if err := h.store.DeleteAsset(&deleteAsset); err != nil {
+		if err.Error() == "ticker not found" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusNoContent, deleteAsset)
 }

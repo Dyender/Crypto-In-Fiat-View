@@ -62,3 +62,32 @@ func (assetStore *AssetStore) CreateAsset(asset *CUAsset) error {
 
 	return err
 }
+
+func (assetStore *AssetStore) UpdateAsset(asset *CUAsset) error {
+	if !slices.Contains(tickers, asset.Ticker) {
+		return fmt.Errorf("ticker does not exist")
+	}
+
+	_, err := assetStore.db.Exec("update assets set amount = $1 where ticker = $2", asset.Amount, asset.Ticker)
+
+	return err
+}
+
+func (assetStore *AssetStore) DeleteAsset(asset *CUAsset) error {
+
+	exists := true
+
+	err := assetStore.db.QueryRow("select exists (select 1 from assets where ticker = $1)", asset.Ticker).Scan(&exists)
+
+	if err != nil {
+		return err
+	}
+
+	if !exists {
+		return fmt.Errorf("ticker not found")
+	}
+
+	_, err = assetStore.db.Exec("delete from assets where ticker = $1", asset.Ticker)
+
+	return err
+}
