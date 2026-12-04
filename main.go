@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
 )
 
 type WalletHandler struct {
@@ -13,6 +14,10 @@ type WalletHandler struct {
 }
 
 func main() {
+
+	if err := godotenv.Load(); err != nil {
+		log.Fatal("Error loading .env file")
+	}
 
 	dbUrl := os.Getenv("DATABASE_URL")
 
@@ -25,7 +30,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	walletHandler := &WalletHandler{&AssetStore{dbConnect}}
+	walletHandler := &WalletHandler{NewAssetStore(dbConnect)}
 
 	defer func() {
 		_ = dbConnect.Close()
@@ -34,6 +39,7 @@ func main() {
 	router := gin.Default()
 
 	router.GET("/api/wallet", walletHandler.GetWallet)
+	router.POST("/api/wallet", walletHandler.CreateAsset)
 
 	if err := router.Run("localhost:8080"); err != nil {
 		log.Fatal(err)
@@ -41,7 +47,7 @@ func main() {
 }
 
 func (h *WalletHandler) GetWallet(c *gin.Context) {
-	assets, err := ListAssets(h.store)
+	assets, err := h.store.ListAssets()
 	if err != nil {
 		log.Printf("Error reading wallet: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -51,4 +57,23 @@ func (h *WalletHandler) GetWallet(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, assets)
+}
+
+func (h *WalletHandler) CreateAsset(c *gin.Context) {
+	var newAsset CUAsset
+	if err := c.ShouldBindJSON(&newAsset); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "bad body format"})
+		return
+	}
+
+	if err := h.store.CreateAsset(&newAsset); err != nil {
+		if err.Error() == "ticker does not exist" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, newAsset)
+
 }

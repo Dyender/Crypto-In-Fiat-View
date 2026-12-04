@@ -1,19 +1,40 @@
 package main
 
-import "database/sql"
+import (
+	"database/sql"
+	"fmt"
+	"slices"
+)
+
+var tickers = []string{
+	"BTC", "ETH", "USDT", "USDC", "BNB", "XRP",
+	"SOL", "FIGR_HELOC", "TRX", "ZEC", "HYPE", "DOGE",
+	"LEO", "USDS", "LINK", "WBT", "XMR", "ADA",
+	"USDE", "DAI", "NEAR", "XLM", "BCH", "XAUT",
+	"LTC", "RLUSD", "CC", "AVAX", "BTW", "SUI",
+}
 
 type AssetStore struct {
 	db *sql.DB
 }
 
-type Asset struct {
-	uuid   string
-	ticker string
-	amount float64
+type CUAsset struct {
+	Ticker string  `json:"ticker" binding:"required"`
+	Amount float64 `json:"amount"`
 }
 
-func ListAssets(asset *AssetStore) ([]Asset, error) {
-	rows, err := asset.db.Query("select * from assets")
+type Asset struct {
+	UUID   string  `json:"uuid"`
+	Ticker string  `json:"ticker"`
+	Amount float64 `json:"amount"`
+}
+
+func NewAssetStore(db *sql.DB) *AssetStore {
+	return &AssetStore{db}
+}
+
+func (assetStore *AssetStore) ListAssets() ([]Asset, error) {
+	rows, err := assetStore.db.Query("select * from assets")
 
 	if err != nil {
 		return nil, err
@@ -23,10 +44,21 @@ func ListAssets(asset *AssetStore) ([]Asset, error) {
 	var assets []Asset
 	for rows.Next() {
 		var asset Asset
-		if err = rows.Scan(&asset.uuid, &asset.ticker, &asset.amount); err != nil {
+		if err = rows.Scan(&asset.UUID, &asset.Ticker, &asset.Amount); err != nil {
 			return nil, err
 		}
 		assets = append(assets, asset)
 	}
 	return assets, nil
+}
+
+func (assetStore *AssetStore) CreateAsset(asset *CUAsset) error {
+
+	if !slices.Contains(tickers, asset.Ticker) {
+		return fmt.Errorf("ticker does not exist")
+	}
+
+	_, err := assetStore.db.Exec("insert into assets (ticker, amount) values ($1, $2)", asset.Ticker, asset.Amount)
+
+	return err
 }
