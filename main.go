@@ -143,9 +143,20 @@ func (h *WalletHandler) GetUSDBalance(c *gin.Context) {
 		return
 	}
 
+	convertRates, err := getUSDRates(c.Request.Context())
+
+	rubRates, ok := convertRates["RUB"]
+
+	if err != nil || !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "USD/RUB rate is unavailable"})
+		return
+	}
+
 	items := make([]gin.H, 0, len(assets))
 
 	var totalUSD float64
+
+	var totalRUB float64
 
 	for _, asset := range assets {
 		price := rates[strings.ToLower(asset.Ticker)].USD
@@ -160,12 +171,17 @@ func (h *WalletHandler) GetUSDBalance(c *gin.Context) {
 
 		valueUSD := asset.Amount * *price
 
+		valueRUB := valueUSD * rubRates
+
 		totalUSD += valueUSD
+
+		totalRUB += valueRUB
 
 		items = append(items, gin.H{
 			"ticker": asset.Ticker,
 			"amount": asset.Amount,
 			"usd":    valueUSD,
+			"rub":    valueRUB,
 		})
 
 	}
@@ -174,5 +190,6 @@ func (h *WalletHandler) GetUSDBalance(c *gin.Context) {
 		"assets":             items,
 		"number_of_position": len(assets),
 		"total_usd":          totalUSD,
+		"total_rub":          totalRUB,
 	})
 }
