@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
@@ -42,6 +43,7 @@ func main() {
 	router.POST("/api/wallet", walletHandler.CreateAsset)
 	router.PUT("/api/wallet", walletHandler.UpdateAsset)
 	router.DELETE("/api/wallet", walletHandler.DeleteAsset)
+	router.GET("/api/wallet/usd", walletHandler.GetUSDBalance)
 
 	if err := router.Run("localhost:8080"); err != nil {
 		log.Fatal(err)
@@ -112,4 +114,65 @@ func (h *WalletHandler) DeleteAsset(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusNoContent, deleteAsset)
+}
+
+func (h *WalletHandler) GetUSDBalance(c *gin.Context) {
+	assets, err := h.store.ListAssets()
+	if err != nil {
+		log.Printf("Error reading wallet: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Error with wallet",
+		})
+		return
+	}
+
+	tickers := []string{}
+	for _, asset := range assets {
+		asset.Ticker = strings.ToLower(asset.Ticker)
+		tickers = append(tickers, asset.Ticker)
+	}
+
+	rates, err := getCryptoRates(
+		c.Request.Context(),
+		os.Getenv("COINGECKO_API_KEY"),
+		tickers,
+	)
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	items := make([]gin.H, 0, len(assets))
+
+	var totalUSD float64
+
+	for _, asset := range assets {
+		price := rates[strings.ToLower(asset.Ticker)].USD
+
+		if price == nil {
+			c.JSON(http.StatusBadGateway, gin.H{
+				"error":  "USD price is unavailable",
+				"ticker": asset.Ticker,
+			})
+			return
+		}
+
+		valueUSD := asset.Amount * *price
+
+		totalUSD += valueUSD
+
+		items = append(items, gin.H{
+			"ticker": asset.Ticker,
+			"amount": asset.Amount,
+			"usd":    valueUSD,
+		})
+
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"assets":             items,
+		"number_of_position": len(assets),
+		"total_usd":          totalUSD,
+	})
 }

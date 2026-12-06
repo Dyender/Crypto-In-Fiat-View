@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-var tickers = []string{
+var applyTickers = []string{
 	"BTC", "ETH", "USDT", "USDC", "BNB", "XRP",
 	"SOL", "FIGR_HELOC", "TRX", "ZEC", "HYPE", "DOGE",
 	"LEO", "USDS", "LINK", "WBT", "XMR", "ADA",
@@ -54,7 +54,7 @@ func (assetStore *AssetStore) ListAssets() ([]Asset, error) {
 
 func (assetStore *AssetStore) CreateAsset(asset *CUAsset) error {
 
-	if !slices.Contains(tickers, asset.Ticker) {
+	if !slices.Contains(applyTickers, asset.Ticker) {
 		return fmt.Errorf("ticker does not exist")
 	}
 
@@ -64,7 +64,7 @@ func (assetStore *AssetStore) CreateAsset(asset *CUAsset) error {
 }
 
 func (assetStore *AssetStore) UpdateAsset(asset *CUAsset) error {
-	if !slices.Contains(tickers, asset.Ticker) {
+	if !slices.Contains(applyTickers, asset.Ticker) {
 		return fmt.Errorf("ticker does not exist")
 	}
 
