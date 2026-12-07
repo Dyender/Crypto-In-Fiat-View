@@ -44,6 +44,7 @@ func main() {
 	router.PUT("/api/wallet", walletHandler.UpdateAsset)
 	router.DELETE("/api/wallet", walletHandler.DeleteAsset)
 	router.GET("/api/wallet/usd", walletHandler.GetUSDBalance)
+	router.GET("/api/wallet/bybit", getBybitWallet)
 
 	if err := router.Run("localhost:8080"); err != nil {
 		log.Fatal(err)
